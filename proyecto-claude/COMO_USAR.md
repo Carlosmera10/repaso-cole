@@ -14,6 +14,7 @@
 3. **Tema:** primero los **apuntes** y al final el botón **"Hacer el examen"**.
 4. **Examen:** una pregunta por pantalla, con la corrección y la explicación al momento. Al terminar ve su nota, las preguntas falladas y puede **repetir solo los fallos**.
 5. **Mi progreso:** temas aprobados y dominados, exámenes hechos e historial de notas.
+6. **«No lo he dado»:** debajo de cada pregunta del examen hay un botón para quitarla si no la han dado en clase. No cuenta para la nota, se sustituye por otra y deja de salir en los exámenes. Para revisarlas: **Mi progreso** → **🙈 Dice que no lo ha dado**. Ahí ves la pregunta y su respuesta; si sí entra, pulsa **Volver a incluir en los exámenes**. Si de verdad no entra, pídele a Claude que la quite del tema.
 
 ## 2. Crear el proyecto de Claude (una sola vez)
 

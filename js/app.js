@@ -349,15 +349,15 @@
     nodos.forEach(function (nd) {
       var tag = nd.nodeType === 1 ? nd.tagName : '';
       if (tag === 'H2') {
-        sec = bloque('seccion', String(n), nd.innerHTML); sec.el.id = 'sec-' + n;
+        sec = bloque('apartado', String(n), nd.innerHTML); sec.el.id = 'sec-' + n;
         titulos.push(nd.textContent); n++; m = 0; sub = null;
         art.appendChild(sec.el); return;
       }
       if (tag === 'H3' && sec) {
-        sub = bloque('subseccion', (n - 1) + '.' + (m++), nd.innerHTML);
+        sub = bloque('subapartado', (n - 1) + '.' + (m++), nd.innerHTML);
         sec.cuerpo.appendChild(sub.el); return;
       }
-      if (!sub && !sec && !intro) { intro = document.createElement('div'); intro.className = 'tarjeta seccion__intro'; art.appendChild(intro); }
+      if (!sub && !sec && !intro) { intro = document.createElement('div'); intro.className = 'tarjeta apartado__intro'; art.appendChild(intro); }
       (sub ? sub.cuerpo : sec ? sec.cuerpo : intro).appendChild(nd);
     });
     art.querySelectorAll('details').forEach(function (d) { if (plegados.indexOf(d.dataset.clave) >= 0) d.open = false; });
@@ -445,13 +445,16 @@
     var p = perfilActivo();
     var t = tema(id);
     cargarTema(t).then(function (c) {
-      var validas = c.examen.preguntas.filter(function (q) { return q.tipo !== 'error'; });
-      var elegidas;
+      var quitadas = leerProgreso(p.id, id).nodadas || [];
+      var validas = c.examen.preguntas.filter(function (q) { return q.tipo !== 'error' && quitadas.indexOf(q.id) < 0; });
+      var elegidas, reserva = [];
       if (soloFallos) {
         var f = leerProgreso(p.id, id).fallos || [];
         elegidas = barajar(validas.filter(function (q) { return f.indexOf(q.id) >= 0; }));
       } else {
-        elegidas = barajar(validas).slice(0, c.examen.config.preguntas || 20);
+        var mezcla = barajar(validas);
+        elegidas = mezcla.slice(0, c.examen.config.preguntas || 20);
+        reserva = mezcla.slice(elegidas.length);
       }
       if (!elegidas.length) return ir('#/tema/' + id);
       if (!soloFallos) { progresoDe(p.id, id).leido = true; guardar(); }
@@ -462,7 +465,10 @@
         i: 0,
         aciertos: 0,
         respuestas: [],
-        respondida: null
+        respondida: null,
+        reserva: reserva,
+        nodadas: [],
+        confirmarNoDado: false
       };
       if (location.hash === '#/examen/' + id) vistaExamen(id); else ir('#/examen/' + id);
     });
@@ -605,7 +611,12 @@
       '<div class="examen__cabeza"><span>' + (sesion.i + 1) + '/' + total + '</span>' + barraProgreso(Math.round((sesion.i / total) * 100)) + '<span>✅ ' + sesion.aciertos + '</span></div>' +
       '<div class="tarjeta pregunta"><div class="pregunta__tipo">' + TIPOS[q.tipo] + '</div>' +
       (q.tipo === 'huecos' ? '' : '<div class="pregunta__texto">' + F.enLinea(q.texto) + '</div>') +
-      cuerpoPregunta(q, r) + feedback + '</div>',
+      cuerpoPregunta(q, r) + feedback + '</div>' +
+      (r ? '' : sesion.confirmarNoDado
+        ? '<div class="nodado nodado--confirmar"><p>¿Seguro que esto no lo habéis dado en clase? La pregunta no contará para la nota y se guardará para que la revise un adulto.</p>' +
+            '<div class="nodado__botones"><button class="boton" data-accion="no-dado-si">Sí, no lo he dado</button>' +
+            '<button class="boton boton--claro" data-accion="no-dado-no">No, quiero contestarla</button></div></div>'
+        : '<div class="nodado"><button class="nodado__boton" data-accion="no-dado">🙈 No lo he dado</button></div>'),
       a.color
     );
     window.scrollTo(0, scroll);
@@ -613,6 +624,22 @@
       var inp = app.querySelector('input');
       if (inp) inp.focus();
     }
+  }
+
+  function marcarNoDado() {
+    if (!sesion || sesion.respondida) return;
+    var p = perfilActivo();
+    var q = sesion.preguntas[sesion.i];
+    var pr = progresoDe(p.id, sesion.temaId);
+    pr.nodadas = (pr.nodadas || []).filter(function (x) { return x !== q.id; }).concat([q.id]);
+    pr.fallos = (pr.fallos || []).filter(function (x) { return x !== q.id; });
+    guardar();
+    sesion.nodadas.push(q);
+    sesion.confirmarNoDado = false;
+    if (!sesion.repaso && sesion.reserva.length) sesion.preguntas[sesion.i] = preparar(sesion.reserva.shift());
+    else sesion.preguntas.splice(sesion.i, 1);
+    vistaExamen(sesion.temaId);
+    window.scrollTo(0, 0);
   }
 
   function registrar(q, ok, tuya, detalle) {
@@ -687,6 +714,25 @@
     var t = tema(sesion.temaId);
     var a = asignatura(t.asignatura);
     var total = sesion.preguntas.length;
+    var noDadasHtml = sesion.nodadas.length
+      ? '<section class="seccion"><h2 class="seccion__titulo">🙈 Marcadas como «No lo he dado»</h2>' +
+        '<p class="suave peque" style="margin:-6px 0 10px 2px;font-weight:700">No cuentan para la nota. Un adulto puede revisarlas en «Mi progreso».</p>' +
+        '<ul class="fallos">' + sesion.nodadas.map(function (q) {
+          return '<li class="tarjeta fallo fallo--nodado"><div class="fallo__pregunta">' + F.enLinea(textoPregunta(q)) + '</div>' +
+            '<div class="fallo__bien">✔ ' + F.enLinea(solucionTexto(q)) + '</div></li>';
+        }).join('') + '</ul></section>'
+      : '';
+    if (!total) {
+      pintar(
+        barra('#/tema/' + t.id, esc(t.titulo), true) +
+        '<div class="tarjeta resultado"><div class="resultado__estrellas">🙈</div>' +
+        '<div class="resultado__mensaje">No queda ninguna pregunta para poner nota.</div></div>' + noDadasHtml +
+        '<div class="botones"><a class="boton" href="#/tema/' + t.id + '">📖 Volver a los apuntes</a></div>',
+        a.color
+      );
+      window.scrollTo(0, 0);
+      return;
+    }
     var n = (sesion.aciertos / total) * 10;
 
     if (!sesion.guardado) {
@@ -734,6 +780,7 @@
         '<div class="suave" style="font-weight:700">' + sesion.aciertos + ' de ' + total + ' respuestas correctas</div>' +
         '<div class="resultado__mensaje">' + (sesion.repaso ? (sesion.aciertos === total ? '¡Fallos corregidos! 🎯' : '¡Sigue practicando! 💪') : mensaje) + '</div></div>' +
       (fallos ? '<section class="seccion"><h2 class="seccion__titulo">🔍 Repasa estas preguntas</h2><ul class="fallos">' + fallos + '</ul></section>' : '') +
+      noDadasHtml +
       '<div class="botones">' +
         (fallos ? '<button class="boton" data-accion="repasar-fallos" data-id="' + t.id + '">🔁 Repetir solo los fallos</button>' : '') +
         '<button class="boton' + (fallos ? ' boton--claro' : '') + '" data-accion="empezar-examen" data-id="' + t.id + '">✏️ Hacer otro examen</button>' +
@@ -789,11 +836,41 @@
         '<div class="tarjeta medalla"><div class="medalla__num">✏️ ' + examenes + '</div><div class="medalla__txt">exámenes hechos</div></div>' +
       '</div>' +
       bloques +
+      '<div id="nodadas"></div>' +
       '<section class="seccion"><h2 class="seccion__titulo">🕒 Últimos exámenes</h2>' +
         (lineas ? '<ul class="historial">' + lineas + '</ul>' : '<div class="tarjeta vacio">Todavía no has hecho ningún examen.<br>¡Empieza por un tema! 🚀</div>') +
       '</section>' +
       '<div class="pie"><button data-accion="cambiar-perfil">Cambiar de perfil</button> · <button data-accion="borrar-progreso">Borrar mi progreso</button></div>'
     );
+    pintarNoDadas(p);
+  }
+
+  /* Preguntas marcadas como «No lo he dado», para que un adulto las revise */
+  function pintarNoDadas(p) {
+    var prog = datos.progreso[p.id] || {};
+    var conNoDadas = catalogo.temas.filter(function (t) { return prog[t.id] && prog[t.id].nodadas && prog[t.id].nodadas.length; });
+    var caja = document.getElementById('nodadas');
+    if (!caja || !conNoDadas.length) { if (caja) caja.innerHTML = ''; return; }
+    Promise.all(conNoDadas.map(cargarTema)).then(function (cs) {
+      var caja2 = document.getElementById('nodadas');
+      if (!caja2) return;
+      var total = 0;
+      var bloquesHtml = conNoDadas.map(function (t, k) {
+        var ids = prog[t.id].nodadas;
+        var qs = cs[k].examen.preguntas.filter(function (q) { return ids.indexOf(q.id) >= 0; });
+        if (!qs.length) return '';
+        total += qs.length;
+        return '<div class="tarjeta nodadas__tema"><div class="nodadas__titulo">' + t.emoji + ' ' + t.curso + 'º · ' + esc(asignatura(t.asignatura).nombre) + ' · ' + esc(t.titulo) + '</div><ul>' +
+          qs.map(function (q) {
+            return '<li><div class="fallo__pregunta">' + F.enLinea(textoPregunta(q)) + '</div>' +
+              '<div class="fallo__bien">✔ ' + F.enLinea(solucionTexto(q)) + '</div>' +
+              '<button class="chip" data-accion="incluir" data-tema="' + t.id + '" data-q="' + q.id + '">↩️ Volver a incluir en los exámenes</button></li>';
+          }).join('') + '</ul></div>';
+      }).join('');
+      caja2.innerHTML = total ? '<section class="seccion"><h2 class="seccion__titulo">🙈 Dice que no lo ha dado (' + total + ')</h2>' +
+        '<p class="suave peque" style="margin:-6px 0 10px 2px;font-weight:700">Estas preguntas no salen en los exámenes ni cuentan para la nota. Si sí entran, vuelve a incluirlas.</p>' +
+        bloquesHtml + '</section>' : '';
+    }).catch(function () { /* sin conexión: no se muestra */ });
   }
 
   function dialogoPerfil(id) {
@@ -860,6 +937,17 @@
     }
     if (acc === 'ir-apuntes') { var ap = document.querySelector('.apuntes'); if (ap) ap.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (acc === 'repasar-fallos') { empezarExamen(el.dataset.id, true); return; }
+    if (acc === 'no-dado') { if (sesion && !sesion.respondida) { sesion.confirmarNoDado = true; vistaExamen(sesion.temaId); } return; }
+    if (acc === 'no-dado-no') { if (sesion) { sesion.confirmarNoDado = false; vistaExamen(sesion.temaId); } return; }
+    if (acc === 'no-dado-si') { marcarNoDado(); return; }
+    if (acc === 'incluir') {
+      var pi = perfilActivo(), pri = progresoDe(pi.id, el.dataset.tema);
+      pri.nodadas = (pri.nodadas || []).filter(function (x) { return x !== el.dataset.q; });
+      if (!pri.nodadas.length) delete pri.nodadas;
+      guardar();
+      pintarNoDadas(pi);
+      return;
+    }
     if (acc === 'responder') { responder(el.dataset.valor); return; }
     if (acc === 'comprobar') { comprobar(); return; }
     if (acc === 'marcar' || acc === 'pieza' || acc === 'quitar' || acc === 'categoria') { interaccion(acc, el); return; }

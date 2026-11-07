@@ -202,23 +202,23 @@ h1, h2, h3, h4 { font-family: var(--titulos); line-height: 1.15; margin: 0; }
 
 /* ----- Apuntes ----- */
 .apuntes { margin-top: 12px; }
-.apuntes > .tarjeta, .seccion { margin: 0 0 12px; }
-.seccion { background: var(--tarjeta); border-radius: var(--radio); box-shadow: var(--sombra); overflow: hidden; }
-.seccion > summary, .subseccion > summary {
+.apuntes > .tarjeta, .apartado { margin: 0 0 12px; }
+.apartado { background: var(--tarjeta); border-radius: var(--radio); box-shadow: var(--sombra); overflow: hidden; }
+.apartado > summary, .subapartado > summary {
   list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px;
   -webkit-tap-highlight-color: transparent; user-select: none;
 }
-.seccion > summary::-webkit-details-marker, .subseccion > summary::-webkit-details-marker { display: none; }
-.seccion > summary { padding: 14px 16px 14px 14px; border-left: 6px solid var(--c); }
-.seccion__titulo { font-family: var(--titulos); font-weight: 800; font-size: 1.3rem; line-height: 1.15; }
-.seccion__cuerpo { padding: 2px 18px 18px; }
-.subseccion { border-top: 2px dashed var(--borde); margin-top: 10px; }
-.subseccion > summary { padding: 10px 0 4px; }
-.subseccion__titulo { font-family: var(--titulos); font-weight: 800; font-size: 1.1rem; color: color-mix(in srgb, var(--c) 75%, var(--texto)); }
+.apartado > summary::-webkit-details-marker, .subapartado > summary::-webkit-details-marker { display: none; }
+.apartado > summary { padding: 14px 16px 14px 14px; border-left: 6px solid var(--c); }
+.apartado__titulo { font-family: var(--titulos); font-weight: 800; font-size: 1.3rem; line-height: 1.15; }
+.apartado__cuerpo { padding: 2px 18px 18px; }
+.subapartado { border-top: 2px dashed var(--borde); margin-top: 10px; }
+.subapartado > summary { padding: 10px 0 4px; }
+.subapartado__titulo { font-family: var(--titulos); font-weight: 800; font-size: 1.1rem; color: color-mix(in srgb, var(--c) 75%, var(--texto)); }
 .plegable__flecha { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
   background: color-mix(in srgb, var(--c) 15%, transparent); color: var(--c); font-size: 1rem; transition: transform .2s; }
 details:not([open]) > summary .plegable__flecha { transform: rotate(-90deg); }
-.seccion:not([open]) > summary { opacity: .75; }
+.apartado:not([open]) > summary { opacity: .75; }
 .indice__cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .indice__acciones { display: flex; gap: 6px; }
 .indice__acciones button, .indice li button {
@@ -420,4 +420,19 @@ input.hueco:focus { outline: 2px solid color-mix(in srgb, var(--c) 50%, transpar
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
-.seccion, .apuntes { scroll-margin-top: 90px; }
+.apartado, .apuntes { scroll-margin-top: 90px; }
+
+/* ----- «No lo he dado» ----- */
+.nodado { margin: 12px 2px 0; text-align: center; }
+.nodado__boton { font: inherit; font-weight: 800; font-size: .9rem; color: var(--suave); background: none; cursor: pointer;
+  border: 2px dashed var(--borde); border-radius: 999px; padding: 8px 16px; }
+.nodado--confirmar { background: var(--aviso-fondo); border-radius: var(--radio); padding: 14px; text-align: left; }
+.nodado--confirmar p { margin: 0 0 10px; font-weight: 700; }
+.nodado__botones { display: grid; gap: 8px; }
+.fallo--nodado { border-left: 6px solid var(--borde); }
+.nodadas__tema { margin-bottom: 10px; }
+.nodadas__titulo { font-weight: 800; margin-bottom: 6px; }
+.nodadas__tema ul { list-style: none; margin: 0; padding: 0; }
+.nodadas__tema li { padding: 10px 0; border-top: 2px dashed var(--borde); }
+.nodadas__tema li:first-child { border-top: 0; padding-top: 2px; }
+.nodadas__tema .chip { margin-top: 8px; }
