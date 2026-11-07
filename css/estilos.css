@@ -311,6 +311,9 @@ figcaption { font-size: .85rem; color: var(--suave); font-weight: 700; margin-to
 .respuesta { margin-top: 16px; padding: 14px 16px; border-radius: 16px; animation: aparece .25s ease; }
 .respuesta--bien { background: var(--bien-fondo); }
 .respuesta--mal { background: var(--mal-fondo); }
+.respuesta--parcial { background: var(--aviso-fondo); }
+.respuesta--parcial .respuesta__titulo { color: inherit; }
+.respuesta__puntos { font-weight: 700; }
 .respuesta__titulo { font-family: var(--titulos); font-size: 1.2rem; font-weight: 800; }
 .respuesta--bien .respuesta__titulo { color: var(--bien); }
 .respuesta--mal .respuesta__titulo { color: var(--mal); }

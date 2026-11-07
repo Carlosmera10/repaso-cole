@@ -598,8 +598,10 @@
 
     var feedback = '';
     if (r) {
-      feedback = '<div class="respuesta ' + (r.ok ? 'respuesta--bien' : 'respuesta--mal') + '">' +
-        '<div class="respuesta__titulo">' + (r.ok ? '¡Correcto! 🎉' : 'Casi… 💪') + '</div>' +
+      var parcial = !r.ok && r.puntos > 0;
+      feedback = '<div class="respuesta ' + (r.ok ? 'respuesta--bien' : parcial ? 'respuesta--parcial' : 'respuesta--mal') + '">' +
+        '<div class="respuesta__titulo">' + (r.ok ? '¡Correcto! 🎉' : parcial ? '¡Casi! Tienes una parte bien 👍' : 'Casi… 💪') + '</div>' +
+        (r.parte && !r.ok ? '<p class="respuesta__puntos">' + textoParte(r.parte) + ' → <strong>' + nota(r.puntos) + ' de 1 punto</strong></p>' : '') +
         (r.ok ? '' : '<p><strong>Respuesta correcta:</strong> ' + F.enLinea(solucionTexto(q)) + '</p>') +
         (q.explicacion ? '<p>' + F.enLinea(q.explicacion) + '</p>' : '') + '</div>' +
         '<div class="botones"><button class="boton" data-accion="siguiente">' + (sesion.i + 1 < total ? 'Siguiente →' : 'Ver mi nota 🏁') + '</button></div>';
@@ -608,7 +610,7 @@
     var scroll = window.scrollY;
     pintar(
       barra('#/tema/' + id, (sesion.repaso ? '🔁 Repaso · ' : '✏️ Examen · ') + esc(t.titulo), false) +
-      '<div class="examen__cabeza"><span>' + (sesion.i + 1) + '/' + total + '</span>' + barraProgreso(Math.round((sesion.i / total) * 100)) + '<span>✅ ' + sesion.aciertos + '</span></div>' +
+      '<div class="examen__cabeza"><span>' + (sesion.i + 1) + '/' + total + '</span>' + barraProgreso(Math.round((sesion.i / total) * 100)) + '<span>✅ ' + nota(sesion.aciertos) + '</span></div>' +
       '<div class="tarjeta pregunta"><div class="pregunta__tipo">' + TIPOS[q.tipo] + '</div>' +
       (q.tipo === 'huecos' ? '' : '<div class="pregunta__texto">' + F.enLinea(q.texto) + '</div>') +
       cuerpoPregunta(q, r) + feedback + '</div>' +
@@ -642,10 +644,20 @@
     window.scrollTo(0, 0);
   }
 
-  function registrar(q, ok, tuya, detalle) {
-    if (ok) sesion.aciertos++;
-    sesion.respondida = { tuya: tuya, ok: ok, detalle: detalle };
-    sesion.respuestas.push({ q: q, ok: ok, tuya: tuya });
+  function textoParte(pt) {
+    var s = 'Has acertado ' + pt.bien + ' de ' + pt.total;
+    if (pt.malas) s += ' y has marcado ' + pt.malas + (pt.malas === 1 ? ' incorrecta (resta)' : ' incorrectas (restan)');
+    return s;
+  }
+
+  function registrar(q, ok, tuya, detalle, puntos, parte) {
+    // Preguntas de varios apartados: cuentan la parte proporcional de lo que está bien.
+    if (puntos === undefined) puntos = ok ? 1 : 0;
+    puntos = Math.round(puntos * 100) / 100;
+    sesion.aciertos += puntos;
+    if (ok) sesion.completas = (sesion.completas || 0) + 1;
+    sesion.respondida = { tuya: tuya, ok: ok, detalle: detalle, puntos: puntos, parte: parte };
+    sesion.respuestas.push({ q: q, ok: ok, tuya: tuya, puntos: puntos, parte: parte });
     vistaExamen(sesion.temaId);
     var fb = app.querySelector('.respuesta');
     if (fb && fb.scrollIntoView) fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -665,19 +677,32 @@
     if (!sesion || sesion.respondida) return;
     var q = sesion.preguntas[sesion.i];
     var e = q.estado;
-    var ok, tuya, detalle;
+    var ok, tuya, detalle, puntos, parte;
     if (q.tipo === 'multiple') {
-      ok = e.elegidas.length === q.correctas.length && e.elegidas.every(function (x) { return q.correctas.indexOf(x) >= 0; });
+      var buenas = e.elegidas.filter(function (x) { return q.correctas.indexOf(x) >= 0; }).length;
+      var malas = e.elegidas.length - buenas;
+      ok = buenas === q.correctas.length && malas === 0;
+      puntos = Math.max(0, buenas - malas) / q.correctas.length;
+      parte = { bien: buenas, total: q.correctas.length, malas: malas };
       tuya = e.elegidas.join(' · ');
     } else if (q.tipo === 'ordenar') {
       var orden = e.secuencia.map(function (k) { return q.piezas[k]; });
       ok = iguales(orden, q.orden);
+      var enSitio = q.orden.filter(function (x, k) { return orden[k] === x; }).length;
+      puntos = enSitio / q.orden.length;
+      parte = { bien: enSitio, total: q.orden.length };
       tuya = orden.join(' → ');
     } else if (q.tipo === 'clasificar') {
-      ok = q.items.every(function (it, k) { return e.asignado[k] === it.cat; });
+      var bienCl = q.items.filter(function (it, k) { return e.asignado[k] === it.cat; }).length;
+      ok = bienCl === q.items.length;
+      puntos = bienCl / q.items.length;
+      parte = { bien: bienCl, total: q.items.length };
       tuya = q.items.map(function (it, k) { return it.texto + ' → ' + (e.asignado[k] !== undefined ? q.categorias[e.asignado[k]].nombre : '?'); }).join(' · ');
     } else if (q.tipo === 'relacionar') {
-      ok = q.izquierdas.every(function (par, k) { return e.sel[k] === par.der; });
+      var bienRe = q.izquierdas.filter(function (par, k) { return e.sel[k] === par.der; }).length;
+      ok = bienRe === q.izquierdas.length;
+      puntos = bienRe / q.izquierdas.length;
+      parte = { bien: bienRe, total: q.izquierdas.length };
       tuya = q.izquierdas.map(function (par, k) { return par.izq + ' → ' + (e.sel[k] || '?'); }).join(' · ');
     } else if (q.tipo === 'huecos') {
       app.querySelectorAll('[data-hueco]').forEach(function (el) { e.valores[Number(el.dataset.hueco)] = el.value; });
@@ -685,10 +710,13 @@
         var v = e.valores[k] || '';
         return q.conMenu ? h.indexOf(v) >= 0 : F.comprobarEscrita({ respuestas: h }, v);
       });
-      ok = detalle.every(Boolean);
+      var bienHu = detalle.filter(Boolean).length;
+      ok = bienHu === detalle.length;
+      puntos = bienHu / detalle.length;
+      parte = { bien: bienHu, total: detalle.length };
       tuya = q.huecos.map(function (_, k) { return e.valores[k] || '(en blanco)'; }).join(' · ');
     } else return;
-    registrar(q, ok, tuya, detalle);
+    registrar(q, ok, tuya, detalle, puntos, parte);
   }
 
   function interaccion(acc, el) {
@@ -767,6 +795,7 @@
       return '<li class="tarjeta fallo"><div class="fallo__pregunta">' + F.enLinea(textoPregunta(q)) + '</div>' +
         '<div class="fallo__bien">✔ ' + F.enLinea(solucionTexto(q)) + '</div>' +
         '<div class="fallo__tuya">✘ Tu respuesta: ' + esc(tuya || '(en blanco)') + '</div>' +
+        (x.puntos > 0 ? '<div class="peque" style="font-weight:800;margin-top:4px">👍 ' + textoParte(x.parte) + ': ' + nota(x.puntos) + ' de 1 punto</div>' : '') +
         (q.explicacion ? '<p>' + F.enLinea(q.explicacion) + '</p>' : '') + '</li>';
     }).join('');
 
@@ -777,8 +806,8 @@
       barra('#/tema/' + t.id, (sesion.repaso ? 'Repaso · ' : 'Nota · ') + esc(t.titulo), true) +
       '<div class="tarjeta resultado"><div class="resultado__estrellas">' + estrellas + '</div>' +
         '<div class="resultado__nota">' + nota(n) + '<small> / 10</small></div>' +
-        '<div class="suave" style="font-weight:700">' + sesion.aciertos + ' de ' + total + ' respuestas correctas</div>' +
-        '<div class="resultado__mensaje">' + (sesion.repaso ? (sesion.aciertos === total ? '¡Fallos corregidos! 🎯' : '¡Sigue practicando! 💪') : mensaje) + '</div></div>' +
+        '<div class="suave" style="font-weight:700">' + nota(sesion.aciertos) + ' de ' + total + ' puntos · ' + (sesion.completas || 0) + ' preguntas enteras bien</div>' +
+        '<div class="resultado__mensaje">' + (sesion.repaso ? ((sesion.completas || 0) === total ? '¡Fallos corregidos! 🎯' : '¡Sigue practicando! 💪') : mensaje) + '</div></div>' +
       (fallos ? '<section class="seccion"><h2 class="seccion__titulo">🔍 Repasa estas preguntas</h2><ul class="fallos">' + fallos + '</ul></section>' : '') +
       noDadasHtml +
       '<div class="botones">' +
