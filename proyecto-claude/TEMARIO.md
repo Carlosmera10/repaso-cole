@@ -52,7 +52,7 @@ Leyenda: 🔥 = tema que se está dando ahora en clase (lista `ahora` del índic
 | 4 | `5-nat-04` | 🫁 El aparato respiratorio | 21 | `contenido/5/naturales/04-respiratorio.md` |
 | 5 | `5-nat-05` | ❤️ El sistema circulatorio 🔥 | 33 | `contenido/5/naturales/05-circulatorio.md` |
 | 6 | `5-nat-06` | 💧 El aparato excretor | 20 | `contenido/5/naturales/06-excretor.md` |
-| 7 | `5-nat-07` | 🥗 Alimentación y salud | 20 | `contenido/5/naturales/07-alimentacion.md` |
+| 7 | `5-nat-07` | 🥗 Alimentación y salud | 46 | `contenido/5/naturales/07-alimentacion.md` |
 | 8 | `5-nat-08` | 🐾 Clasificación de los seres vivos | 21 | `contenido/5/naturales/08-clasificacion.md` |
 | 9 | `5-nat-09` | 🌱 Las plantas | 20 | `contenido/5/naturales/09-plantas.md` |
 | 10 | `5-nat-10` | 🌳 Los ecosistemas | 20 | `contenido/5/naturales/10-ecosistemas.md` |

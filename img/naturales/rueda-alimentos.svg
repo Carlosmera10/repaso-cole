@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 700" role="img" aria-labelledby="t d">
+<title id="t">La rueda de los alimentos</title>
+<desc id="d">Rueda con seis grupos. Amarillo, función energética: grupo I cereales, pan, pasta, patatas y azúcar; grupo II aceites y grasas. Rojo, función plástica o constructiva: grupo III carne, pescado, huevos, legumbres y frutos secos; grupo IV leche y derivados. Verde, función reguladora: grupo V verduras y hortalizas; grupo VI frutas frescas. En el centro, agua y ejercicio.</desc>
+<rect width="560" height="700" rx="16" fill="#FFFFFF"/>
+<g font-family="Nunito, Arial, sans-serif">
+<path d="M280,280 L33.8,236.6 A250,250 0 0 1 280.0,30.0 Z" fill="#F7D774" stroke="#FFFFFF" stroke-width="4"/>
+<text x="169.4" y="122.7" text-anchor="middle" font-size="20" font-weight="900" fill="#6B4E00">I</text>
+<text x="169.4" y="142.7" text-anchor="middle" font-size="14" font-weight="700" fill="#6B4E00">Cereales, pan,</text>
+<text x="169.4" y="159.7" text-anchor="middle" font-size="14" font-weight="700" fill="#6B4E00">pasta, patatas</text>
+<text x="169.4" y="176.7" text-anchor="middle" font-size="14" font-weight="700" fill="#6B4E00">y azúcar</text>
+<path d="M280,280 L280.0,30.0 A250,250 0 0 1 412.5,68.0 Z" fill="#F7D774" stroke="#FFFFFF" stroke-width="4"/>
+<text x="331.0" y="85.2" text-anchor="middle" font-size="20" font-weight="900" fill="#6B4E00">II</text>
+<text x="331.0" y="105.2" text-anchor="middle" font-size="14" font-weight="700" fill="#6B4E00">Aceites</text>
+<text x="331.0" y="122.2" text-anchor="middle" font-size="14" font-weight="700" fill="#6B4E00">y grasas</text>
+<path d="M280,280 L412.5,68.0 A250,250 0 0 1 529.8,288.7 Z" fill="#EE8C86" stroke="#FFFFFF" stroke-width="4"/>
+<text x="431.9" y="173.8" text-anchor="middle" font-size="20" font-weight="900" fill="#6E1712">III</text>
+<text x="431.9" y="193.8" text-anchor="middle" font-size="14" font-weight="700" fill="#6E1712">Carne, pescado,</text>
+<text x="431.9" y="210.8" text-anchor="middle" font-size="14" font-weight="700" fill="#6E1712">huevos, legumbres</text>
+<text x="431.9" y="227.8" text-anchor="middle" font-size="14" font-weight="700" fill="#6E1712">y frutos secos</text>
+<path d="M280,280 L529.8,288.7 A250,250 0 0 1 447.3,465.8 Z" fill="#EE8C86" stroke="#FFFFFF" stroke-width="4"/>
+<text x="435.9" y="335.7" text-anchor="middle" font-size="20" font-weight="900" fill="#6E1712">IV</text>
+<text x="435.9" y="355.7" text-anchor="middle" font-size="14" font-weight="700" fill="#6E1712">Leche</text>
+<text x="435.9" y="372.7" text-anchor="middle" font-size="14" font-weight="700" fill="#6E1712">y derivados</text>
+<path d="M280,280 L447.3,465.8 A250,250 0 0 1 147.5,492.0 Z" fill="#93CF83" stroke="#FFFFFF" stroke-width="4"/>
+<text x="295.0" y="434.3" text-anchor="middle" font-size="20" font-weight="900" fill="#1F4D16">V</text>
+<text x="295.0" y="454.3" text-anchor="middle" font-size="14" font-weight="700" fill="#1F4D16">Verduras</text>
+<text x="295.0" y="471.3" text-anchor="middle" font-size="14" font-weight="700" fill="#1F4D16">y hortalizas</text>
+<path d="M280,280 L147.5,492.0 A250,250 0 0 1 33.8,236.6 Z" fill="#93CF83" stroke="#FFFFFF" stroke-width="4"/>
+<text x="122.9" y="333.0" text-anchor="middle" font-size="20" font-weight="900" fill="#1F4D16">VI</text>
+<text x="122.9" y="353.0" text-anchor="middle" font-size="14" font-weight="700" fill="#1F4D16">Frutas</text>
+<text x="122.9" y="370.0" text-anchor="middle" font-size="14" font-weight="700" fill="#1F4D16">frescas</text>
+<circle cx="280" cy="280" r="62" fill="#DDEFFC" stroke="#FFFFFF" stroke-width="4"/>
+<text x="280" y="276" text-anchor="middle" font-size="16" font-weight="800" fill="#1D4E7A">Agua</text>
+<text x="280" y="296" text-anchor="middle" font-size="16" font-weight="800" fill="#1D4E7A">y ejercicio</text>
+<rect x="70" y="557" width="26" height="26" rx="6" fill="#F7D774"/>
+<text x="108" y="576" font-size="17" font-weight="800" fill="#2A2433">I y II: función energética</text>
+<rect x="70" y="593" width="26" height="26" rx="6" fill="#EE8C86"/>
+<text x="108" y="612" font-size="17" font-weight="800" fill="#2A2433">III y IV: función plástica (constructiva)</text>
+<rect x="70" y="629" width="26" height="26" rx="6" fill="#93CF83"/>
+<text x="108" y="648" font-size="17" font-weight="800" fill="#2A2433">V y VI: función reguladora</text>
+</g>
+</svg>

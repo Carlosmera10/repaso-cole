@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "ahora": ["5-nat-05"],
+  "ahora": ["5-nat-07", "5-nat-05"],
   "cursos": { "5": "5º", "6": "6º" },
   "asignaturas": [
     { "id": "matematicas", "nombre": "Matemáticas", "emoji": "🔢", "color": "#3B82F6" },

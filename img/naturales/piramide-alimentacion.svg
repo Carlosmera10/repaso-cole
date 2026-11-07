@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 528" role="img" aria-labelledby="t d">
+<title id="t">La pirámide de la alimentación saludable</title>
+<desc id="d">Pirámide de seis niveles. De arriba abajo: dulces de vez en cuando; carne roja y embutidos semanalmente; a diario lácteos 2 o 3 y pescado, huevos, pollo y frutos secos menos de 3; a diario verduras 2 o 3 y frutas 3 o 4 con aceite de oliva; según la actividad física pan, pasta, arroz y patatas; y en la base beber agua, cocinar sano y hacer ejercicio.</desc>
+<rect width="560" height="528" rx="16" fill="#FFFFFF"/>
+<g font-family="Nunito, Arial, sans-serif">
+<text x="280.0" y="34" text-anchor="middle" font-size="16" font-weight="800" fill="#4A4453">Cuanto más arriba, menos cantidad y menos a menudo</text>
+<rect x="160.0" y="58" width="240" height="70" rx="14" fill="#F9C6D3"/>
+<text x="280.0" y="88" text-anchor="middle" font-size="17" font-weight="800" fill="#7A1F3D">De vez en cuando</text>
+<text x="280.0" y="110" text-anchor="middle" font-size="14" font-weight="700" fill="#7A1F3D">dulces, bollería, snacks</text>
+<rect x="120.0" y="134" width="320" height="70" rx="14" fill="#F6B4AE"/>
+<text x="280.0" y="164" text-anchor="middle" font-size="17" font-weight="800" fill="#7A1D16">Semanalmente</text>
+<text x="280.0" y="186" text-anchor="middle" font-size="14" font-weight="700" fill="#7A1D16">carne roja, embutidos, salchichas</text>
+<rect x="75.0" y="210" width="410" height="70" rx="14" fill="#BFD7F5"/>
+<text x="280.0" y="240" text-anchor="middle" font-size="17" font-weight="800" fill="#183E73">A diario: lácteos 2-3</text>
+<text x="280.0" y="262" text-anchor="middle" font-size="14" font-weight="700" fill="#183E73">pescado, huevos, pollo, frutos secos: menos de 3</text>
+<rect x="50.0" y="286" width="460" height="70" rx="14" fill="#C7E8B5"/>
+<text x="280.0" y="316" text-anchor="middle" font-size="17" font-weight="800" fill="#24561A">A diario: verduras 2-3 y frutas 3-4</text>
+<text x="280.0" y="338" text-anchor="middle" font-size="14" font-weight="700" fill="#24561A">y aceite de oliva</text>
+<rect x="25.0" y="362" width="510" height="70" rx="14" fill="#FBD9A8"/>
+<text x="280.0" y="392" text-anchor="middle" font-size="17" font-weight="800" fill="#7A4A0B">Según tu actividad física</text>
+<text x="280.0" y="414" text-anchor="middle" font-size="14" font-weight="700" fill="#7A4A0B">pan, pasta, arroz, patatas, cereales</text>
+<rect x="10.0" y="438" width="540" height="70" rx="14" fill="#B8E6E3"/>
+<text x="280.0" y="468" text-anchor="middle" font-size="17" font-weight="800" fill="#145651">La base: estilo de vida saludable</text>
+<text x="280.0" y="490" text-anchor="middle" font-size="14" font-weight="700" fill="#145651">beber agua · cocinar sano · hacer ejercicio</text>
+</g>
+</svg>
