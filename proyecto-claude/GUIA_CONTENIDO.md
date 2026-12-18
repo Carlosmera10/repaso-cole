@@ -84,7 +84,7 @@ preguntas: 10
 | `- elemento` / `1. elemento` | Listas. |
 | `> 💡 **Recuerda:** …` | Recuadro destacado de color. |
 | `\| A \| B \|` + `\|---\|---\|` | Tablas. Si tienen 3 o más columnas con textos largos, en el móvil se convierten en fichas automáticamente. |
-| `![Pie de foto](img/carpeta/imagen.svg)` | Imagen con pie. La ruta empieza en la raíz del repositorio. |
+| `![Pie de foto](img/carpeta/imagen.svg)` | Imagen con pie. La ruta empieza en la raíz del repositorio. Solo imágenes guardadas en el repositorio (nada de enlaces a otras webs) y los SVG sin código ni enlaces. |
 | `---` | Línea separadora. |
 
 **No uses:** HTML, enlaces, tachado (`~~`), bloques de código ni `#` de nivel 1 en los apuntes.

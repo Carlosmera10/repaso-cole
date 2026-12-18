@@ -28,7 +28,8 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   // Negrita, cursiva y "subíndices" sencillos. Se aplica sobre texto ya escapado.
@@ -38,6 +39,11 @@
       .replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<em>$2</em>')
       .replace(/~(\S+?)~/g, '<sub>$1</sub>')
       .replace(/\^(\S+?)\^/g, '<sup>$1</sup>');
+  }
+
+  // Ruta relativa a un archivo de imagen del repositorio, sin «..», sin «//» y sin protocolo.
+  function imagenValida(src) {
+    return /^[0-9A-Za-z][0-9A-Za-z\/_.-]*\.(svg|png|jpe?g|webp|gif)$/i.test(src) && src.indexOf('..') < 0 && src.indexOf('//') < 0;
   }
 
   function celdas(linea) {
@@ -68,8 +74,13 @@
 
       var img = /^!\[(.*?)\]\((.+?)\)$/.exec(t);
       if (img) {
-        var src = /^(https?:)?\//.test(img[2]) ? img[2] : base + img[2];
-        html.push('<figure><img src="' + escapar(src) + '" alt="' + escapar(img[1]) + '" loading="lazy"><figcaption>' + enLinea(img[1]) + '</figcaption></figure>');
+        // SEGURIDAD: solo imágenes del propio repositorio (ruta relativa tipo img/...). Nada de otras webs:
+        // cargarlas avisaría a terceros de cada visita. Una ruta no válida se muestra como texto.
+        if (imagenValida(img[2])) {
+          html.push('<figure><img src="' + escapar(base + img[2]) + '" alt="' + escapar(img[1]) + '" loading="lazy"><figcaption>' + enLinea(img[1]) + '</figcaption></figure>');
+        } else {
+          html.push('<p>' + enLinea(t) + '</p>');
+        }
         i++; continue;
       }
 
@@ -301,6 +312,7 @@
 
   return {
     escapar: escapar,
+    imagenValida: imagenValida,
     enLinea: enLinea,
     markdownAHtml: markdownAHtml,
     leerTema: leerTema,

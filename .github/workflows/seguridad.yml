@@ -1,0 +1,34 @@
+# Prueba de seguridad y de uso normal de Repaso Cole.
+# Se ejecuta sola en cada cambio y también a mano: pestaña Actions → «Pruebas de seguridad» → Run workflow.
+name: Pruebas de seguridad
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Solo lectura: la prueba no necesita poder cambiar nada del repositorio.
+permissions:
+  contents: read
+
+jobs:
+  seguridad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Acciones oficiales de GitHub fijadas por su huella (commit) para que no puedan cambiar por debajo.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0            # historial completo: también se buscan secretos en versiones antiguas
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Contenido válido
+        run: node herramientas/validar.js
+      - name: Instalar el motor de pruebas (playwright-core, versión fijada, sin scripts de instalación)
+        working-directory: pruebas
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Prueba de seguridad y de uso normal
+        working-directory: pruebas
+        run: node seguridad.mjs

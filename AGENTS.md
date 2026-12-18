@@ -15,6 +15,7 @@ Este repositorio es **Repaso Cole**: una web estática (HTML + CSS + JavaScript 
 ```bash
 node herramientas/validar.js   # comprueba índice, archivos, preguntas e imágenes (debe dar 0 errores)
 node herramientas/temario.js   # regenera proyecto-claude/TEMARIO.md
+cd pruebas && npm ci --ignore-scripts && node seguridad.mjs   # prueba de seguridad y de uso normal (necesita Chrome)
 python3 -m http.server 8000    # prueba local en http://localhost:8000
 ```
 
@@ -24,7 +25,7 @@ No hay paso de compilación ni dependencias que instalar. Node solo se usa para 
 
 | Ruta | Qué es |
 |---|---|
-| `index.html` | Página única. Carga `js/formato.js` y `js/app.js`. |
+| `index.html` | Página única, con la política de seguridad (CSP). Carga `js/seguridad.js`, `js/formato.js` y `js/app.js`. |
 | `js/formato.js` | Parser del formato de los temas (Markdown reducido + examen). Funciona en navegador y en Node. |
 | `js/app.js` | Interfaz: perfiles, inicio, asignaturas, apuntes, examen, resultados y progreso (localStorage, clave `repasoCole.v1`). Rutas con `#/`. |
 | `css/estilos.css` | Estilos, modo claro/oscuro, diseño móvil primero. |
@@ -32,6 +33,10 @@ No hay paso de compilación ni dependencias que instalar. Node solo se usa para 
 | `contenido/5/…`, `contenido/6/…` | Un `.md` por tema. |
 | `img/` | Esquemas SVG (fondo blanco, texto ≥ 14 px). |
 | `herramientas/` | Validador y generador del temario. |
+| `js/seguridad.js` | Protección contra marcos (se carga lo primero). |
+| `fuentes/`, `css/fuentes.css` | Tipografías Baloo 2 y Nunito en local (licencia OFL). |
+| `pruebas/` | Prueba de seguridad automática (`seguridad.mjs`) y comprobación de la prueba (`mutaciones.mjs`). |
+| `.github/workflows/` | GitHub Actions que lanzan las pruebas en cada cambio. |
 | `proyecto-claude/` | Documentación para el proyecto de Claude y para el padre. |
 
 ## Flujo de trabajo para un cambio de contenido
@@ -44,4 +49,16 @@ No hay paso de compilación ni dependencias que instalar. Node solo se usa para 
 
 ## Cambios en el código
 
-Solo si el usuario lo pide. Mantén: sin dependencias externas (salvo Google Fonts), compatibilidad con navegadores móviles, todas las rutas relativas (la web vive en `/repaso-cole/`), y el formato de `localStorage` compatible hacia atrás (no pierdas el progreso guardado).
+Solo si el usuario lo pide. Mantén: sin dependencias externas (ni CDN ni Google Fonts: las tipografías están en `fuentes/`), compatibilidad con navegadores móviles, todas las rutas relativas (la web vive en `/repaso-cole/`), y el formato de `localStorage` compatible hacia atrás (no pierdas el progreso guardado).
+
+### Seguridad (obligatorio)
+
+Todas las apps de `carlosmera10.github.io` comparten el almacenamiento del navegador (localStorage, IndexedDB, caché). Un fallo aquí podría leer datos o tokens de las demás (por ejemplo, el token de Habitica de la app Hábitos). Por eso:
+
+- **HTML solo con `ponerHtml()`** (o `pintar()`) y todo texto variable pasado por `esc()` o `F.enLinea()`. Nunca `insertAdjacentHTML`, `outerHTML`, `document.write`, `eval` ni `new Function`.
+- **Sin `style="…"` en el HTML generado**: la CSP lo bloquea. Usa `data-estilo="…"`, que `ponerHtml()` aplica con el DOM.
+- **Nada de otras webs**: ni scripts, ni estilos, ni tipografías, ni imágenes, ni `fetch`. Si hiciera falta, primero hay que cambiar la CSP de `index.html` y explicarlo.
+- **Solo claves `repasoCole.*`** en localStorage. No leas, recorras ni borres claves de otras apps (nada de `localStorage.clear()`, `Object.keys(localStorage)` ni `localStorage.key()`).
+- Lo guardado se valida en `limpiarDatos()`: si añades un campo nuevo al progreso, añádelo también ahí.
+- Si cambias el código, sube el número `?v=` de los `<script>` y `<link>` de `index.html` para que los móviles descarguen la versión nueva.
+- Antes de publicar: `cd pruebas && npm ci --ignore-scripts && node seguridad.mjs` (debe acabar en ✅). GitHub la ejecuta sola en cada cambio.

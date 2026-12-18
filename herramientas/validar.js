@@ -34,6 +34,9 @@ indice.temas.forEach(function (t) {
   ids[t.id] = true;
   if (asignaturas.indexOf(t.asignatura) < 0) error(nombre, 'asignatura desconocida "' + t.asignatura + '"');
   if (!indice.cursos[String(t.curso)]) error(nombre, 'curso desconocido "' + t.curso + '"');
+  // Mismas reglas que aplica js/app.js al cargar el índice (si no las cumple, el tema no se mostraría).
+  if (!/^[a-z0-9][a-z0-9-]{0,29}$/.test(String(t.id))) error(nombre, 'id no válido: solo minúsculas, números y guiones');
+  if (!/^(?!.*\.\.)[0-9a-z][0-9a-z\/_-]*\.md$/.test(String(t.archivo))) error(nombre, 'ruta de archivo no válida: ' + t.archivo);
 
   var ruta = path.join(dirContenido, t.archivo);
   archivos[path.normalize(ruta)] = true;
@@ -73,7 +76,8 @@ indice.temas.forEach(function (t) {
   // Imágenes enlazadas
   (md.match(/!\[.*?\]\((.+?)\)/g) || []).forEach(function (m) {
     var src = /\((.+?)\)/.exec(m)[1];
-    if (!/^https?:/.test(src) && !fs.existsSync(path.join(raiz, src))) error(nombre, 'no existe la imagen ' + src);
+    if (!F.imagenValida(src)) error(nombre, 'imagen no permitida (solo rutas del repositorio, p. ej. img/naturales/x.svg): ' + src);
+    else if (!fs.existsSync(path.join(raiz, src))) error(nombre, 'no existe la imagen ' + src);
   });
 });
 

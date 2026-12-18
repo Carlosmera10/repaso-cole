@@ -2,6 +2,12 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
+  <!-- SEGURIDAD: política de seguridad (CSP). Solo se permite el código, estilos, imágenes y tipografías
+       de este mismo sitio; nada de scripts en línea, eval, marcos ni conexiones a otras webs.
+       Explicación en el README (apartado «Seguridad»). Si la cambias, ejecuta: node pruebas/seguridad.mjs -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <script src="js/seguridad.js?v=2"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Repaso Cole</title>
   <meta name="description" content="Apuntes y exámenes de 5º y 6º de Primaria para repasar en el móvil y la tablet.">
@@ -14,17 +20,15 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="img/icono.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="img/icono-180.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/estilos.css">
+  <link rel="stylesheet" href="css/fuentes.css?v=2">
+  <link rel="stylesheet" href="css/estilos.css?v=2">
 </head>
 <body>
   <div id="app" class="app" aria-live="polite">
     <div class="cargando"><span class="cargando__punto"></span>Cargando…</div>
   </div>
   <noscript>Esta web necesita JavaScript para funcionar.</noscript>
-  <script src="js/formato.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/formato.js?v=2"></script>
+  <script src="js/app.js?v=2"></script>
 </body>
 </html>

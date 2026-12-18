@@ -1,0 +1,13 @@
+{
+  "name": "repaso-cole-pruebas",
+  "private": true,
+  "description": "Pruebas automáticas de Repaso Cole (seguridad y uso normal). La web en sí no tiene dependencias.",
+  "type": "module",
+  "scripts": {
+    "seguridad": "node seguridad.mjs",
+    "mutaciones": "node mutaciones.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

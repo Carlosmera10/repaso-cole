@@ -7,8 +7,13 @@
 (function () {
   'use strict';
 
+  // Si la página se ha abierto dentro de otra web (iframe), js/seguridad.js la oculta y aquí no se arranca.
+  if (document.documentElement.hasAttribute('data-enmarcada')) return;
+
   var F = window.Formato;
   var esc = F.escapar;
+  // SEGURIDAD: esta app solo usa las claves que empiezan por «repasoCole.». No lee ni enumera
+  // el almacenamiento de las demás apps de carlosmera10.github.io (lo comprueba pruebas/seguridad.mjs).
   var CLAVE = 'repasoCole.v1';
   var AVATARES = ['🦁', '🐯', '🦊', '🐼', '🐨', '🐸', '🦄', '🐙', '🦋', '🐬', '🦖', '🐝', '🐱', '🐶', '🐰', '🐧', '🦉', '🚀'];
   var PUNTOS = { nuevo: 0, leido: 0.2, intentado: 0.35, aprobado: 0.7, dominado: 1 };
@@ -24,7 +29,7 @@
   var catalogo = null;
   var cacheTemas = {};
   var sesion = null; // examen en curso
-  var datos = cargarDatos();
+  var datos; // se carga más abajo, cuando ya están definidas las reglas de limpieza
 
   /* ================= Datos guardados ================= */
 
@@ -42,20 +47,90 @@
   }
 
   function cargarDatos() {
-    var base = datosIniciales();
     try {
-      var guardado = JSON.parse(localStorage.getItem(CLAVE) || 'null');
-      if (guardado && guardado.perfiles) {
-        Object.keys(base).forEach(function (k) { if (!(k in guardado)) guardado[k] = base[k]; });
-        guardado.perfiles.forEach(function (p) {
-          if (!guardado.progreso[p.id]) guardado.progreso[p.id] = {};
-          if (!guardado.historial[p.id]) guardado.historial[p.id] = [];
-        });
-        return guardado;
-      }
-    } catch (e) { /* sin almacenamiento: se trabaja en memoria */ }
-    return base;
+      return limpiarDatos(JSON.parse(localStorage.getItem(CLAVE) || 'null'));
+    } catch (e) { /* sin almacenamiento o datos rotos: se trabaja en memoria */ }
+    return datosIniciales();
   }
+
+  /*
+   * SEGURIDAD: el almacenamiento del navegador lo comparten todas las apps de carlosmera10.github.io,
+   * así que lo guardado no es de fiar. Se reconstruye campo a campo, solo con valores del tipo y la forma
+   * esperados; así nada de lo guardado puede acabar convertido en HTML o código.
+   * Conserva todo el progreso legítimo (es compatible con lo que ya hay guardado).
+   */
+  var RE_ID = /^[a-z0-9][a-z0-9-]{0,29}$/;          // perfiles y temas: «nino», «5-mat-01»
+  var RE_HUELLA = /^[0-9a-z]{1,13}$/;             // ids de pregunta (huella en base 36)
+  var RE_COLOR = /^#[0-9a-fA-F]{3,8}$/;
+  function propia(o, k) { return o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k); }
+  function numero(v, min, max) { return typeof v === 'number' && isFinite(v) && v >= min && v <= max ? v : undefined; }
+  function cursoValido(v) { var n = Number(v); return n % 1 === 0 && n >= 1 && n <= 6 ? n : undefined; }
+  function fechaValida(v) { return typeof v === 'string' && v.length <= 40 && !isNaN(Date.parse(v)) ? v : undefined; }
+  function huellas(v) { return Array.isArray(v) ? v.filter(function (x) { return typeof x === 'string' && RE_HUELLA.test(x); }).slice(0, 500) : undefined; }
+  function colorSeguro(c, defecto) { return typeof c === 'string' && RE_COLOR.test(c) ? c : defecto; }
+
+  function limpiarProgresoTema(e) {
+    if (!e || typeof e !== 'object') return null;
+    var r = {};
+    if (e.leido) r.leido = true;
+    var v;
+    if ((v = numero(e.intentos, 0, 1e6)) !== undefined) r.intentos = Math.floor(v);
+    if ((v = numero(e.ultima, 0, 10)) !== undefined) r.ultima = v;
+    if ((v = numero(e.mejor, 0, 10)) !== undefined) r.mejor = v;
+    if ((v = fechaValida(e.fecha)) !== undefined) r.fecha = v;
+    if ((v = huellas(e.fallos)) !== undefined) r.fallos = v;
+    if ((v = huellas(e.nodadas)) !== undefined && v.length) r.nodadas = v;
+    return r;
+  }
+
+  function limpiarDatos(g) {
+    var base = datosIniciales();
+    if (!g || typeof g !== 'object' || !Array.isArray(g.perfiles)) return base;
+    var defecto = {};
+    base.perfiles.forEach(function (p) { defecto[p.id] = p; });
+    var vistos = {};
+    var perfiles = g.perfiles.filter(function (p) {
+      if (!p || typeof p.id !== 'string' || !RE_ID.test(p.id) || vistos[p.id]) return false;
+      vistos[p.id] = true;
+      return true;
+    }).slice(0, 10).map(function (p) {
+      var d = defecto[p.id] || base.perfiles[0];
+      return {
+        id: p.id,
+        apodo: (typeof p.apodo === 'string' && p.apodo.trim() ? p.apodo.trim() : (p.id === 'nina' ? 'Niña' : 'Niño')).slice(0, 14),
+        avatar: AVATARES.indexOf(p.avatar) >= 0 ? p.avatar : d.avatar,
+        color: colorSeguro(p.color, d.color),
+        curso: cursoValido(p.curso) || 5
+      };
+    });
+    if (!perfiles.length) return base;
+
+    var datosLimpios = { activo: null, perfiles: perfiles, progreso: {}, historial: {}, vista: {} };
+    perfiles.forEach(function (p) {
+      var prog = {};
+      var origen = propia(g.progreso, p.id) ? g.progreso[p.id] : null;
+      if (origen && typeof origen === 'object') {
+        Object.keys(origen).forEach(function (tid) {
+          if (!RE_ID.test(tid)) return;
+          var e = limpiarProgresoTema(origen[tid]);
+          if (e) prog[tid] = e;
+        });
+      }
+      datosLimpios.progreso[p.id] = prog;
+
+      var hist = propia(g.historial, p.id) && Array.isArray(g.historial[p.id]) ? g.historial[p.id] : [];
+      datosLimpios.historial[p.id] = hist.filter(function (h) {
+        return h && typeof h.tema === 'string' && RE_ID.test(h.tema) && numero(h.nota, 0, 10) !== undefined && fechaValida(h.fecha);
+      }).slice(0, 40).map(function (h) { return { tema: h.tema, nota: h.nota, fecha: h.fecha }; });
+
+      var cv = propia(g.vista, p.id) ? cursoValido(g.vista[p.id]) : undefined;
+      if (cv) datosLimpios.vista[p.id] = cv;
+      if (g.activo === p.id) datosLimpios.activo = p.id;
+    });
+    return datosLimpios;
+  }
+
+  datos = cargarDatos();
 
   function guardar() {
     try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch (e) { /* ignorar */ }
@@ -128,7 +203,7 @@
 
   function barraProgreso(pct, color) {
     return '<div class="barra-progreso" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"' +
-      (color ? ' style="--c:' + color + '"' : '') + '><span style="width:' + pct + '%"></span></div>';
+      (color ? ' data-estilo="--c:' + color + '"' : '') + '><span data-estilo="width:' + pct + '%"></span></div>';
   }
 
   function barra(atras, titulo, conPerfil) {
@@ -136,13 +211,30 @@
     return '<header class="barra">' +
       (atras ? '<a class="boton-icono" href="' + atras + '" aria-label="Volver">←</a>' : '') +
       '<div class="barra__titulo">' + titulo + '</div>' +
-      (conPerfil && p ? '<a class="avatar-chip" href="#/progreso" style="--pc:' + p.color + '"><span class="avatar-chip__cara">' + p.avatar + '</span>' + esc(p.apodo) + '</a>' : '') +
+      (conPerfil && p ? '<a class="avatar-chip" href="#/progreso" data-estilo="--pc:' + p.color + '"><span class="avatar-chip__cara">' + p.avatar + '</span>' + esc(p.apodo) + '</a>' : '') +
       '</header>';
   }
 
+  /*
+   * SEGURIDAD: único punto donde se mete HTML en la página. Todo el texto variable ya llega escapado
+   * (esc / F.enLinea). La política de seguridad (CSP) prohíbe los atributos de estilo escritos en el HTML,
+   * así que los estilos se escriben como data-estilo y aquí se aplican con el DOM (permitido por la CSP).
+   */
+  function ponerHtml(el, html) {
+    el.innerHTML = html;
+    aplicarEstilos(el);
+  }
+
+  function aplicarEstilos(raiz) {
+    raiz.querySelectorAll('[data-estilo]').forEach(function (el) {
+      el.style.cssText = el.getAttribute('data-estilo');
+      el.removeAttribute('data-estilo');
+    });
+  }
+
   function pintar(html, color) {
-    document.documentElement.style.setProperty('--c', color || '#FF7A45');
-    app.innerHTML = html;
+    document.documentElement.style.setProperty('--c', colorSeguro(color, '#FF7A45'));
+    ponerHtml(app, html);
   }
 
   function ir(ruta) { location.hash = ruta; }
@@ -181,7 +273,7 @@
   function vistaPerfiles() {
     var tarjetas = datos.perfiles.map(function (p) {
       var r = resumen(p.id, temasDe(p.curso));
-      return '<div class="perfil" role="button" tabindex="0" data-accion="elegir-perfil" data-id="' + p.id + '" style="--pc:' + p.color + '">' +
+      return '<div class="perfil" role="button" tabindex="0" data-accion="elegir-perfil" data-id="' + p.id + '" data-estilo="--pc:' + p.color + '">' +
         '<button class="perfil__editar" data-accion="editar-perfil" data-id="' + p.id + '" aria-label="Cambiar avatar y curso">✏️</button>' +
         '<div class="perfil__cara">' + p.avatar + '</div>' +
         '<div class="perfil__nombre">' + esc(p.apodo) + '</div>' +
@@ -208,11 +300,11 @@
     var ahora = (catalogo.ahora || []).map(tema).filter(Boolean).map(function (t) {
       var a = asignatura(t.asignatura);
       var e = estado(leerProgreso(p.id, t.id));
-      return '<a class="tarjeta ahora" href="#/tema/' + t.id + '" style="--c:' + a.color + '">' +
-        '<span class="ahora__emoji">' + t.emoji + '</span>' +
+      return '<a class="tarjeta ahora" href="#/tema/' + t.id + '" data-estilo="--c:' + a.color + '">' +
+        '<span class="ahora__emoji">' + esc(t.emoji) + '</span>' +
         '<span><span class="ahora__etiqueta">Ahora en clase · ' + t.curso + 'º ' + esc(a.nombre) + '</span>' +
-        '<span class="ahora__titulo" style="display:block">' + esc(t.titulo) + '</span>' +
-        '<span class="peque suave" style="font-weight:700">' + ESTADOS[e].icono + ' ' + ESTADOS[e].texto + '</span></span>' +
+        '<span class="ahora__titulo" data-estilo="display:block">' + esc(t.titulo) + '</span>' +
+        '<span class="peque suave" data-estilo="font-weight:700">' + ESTADOS[e].icono + ' ' + ESTADOS[e].texto + '</span></span>' +
         '<span class="ahora__flecha">→</span></a>';
     }).join('');
 
@@ -220,28 +312,28 @@
       var lista = temasDe(curso, a.id);
       if (!lista.length) return '';
       var ra = resumen(p.id, lista);
-      return '<a class="tarjeta asignatura" href="#/asignatura/' + curso + '/' + a.id + '" style="--c:' + a.color + '">' +
-        '<span class="asignatura__emoji">' + a.emoji + '</span>' +
+      return '<a class="tarjeta asignatura" href="#/asignatura/' + curso + '/' + a.id + '" data-estilo="--c:' + a.color + '">' +
+        '<span class="asignatura__emoji">' + esc(a.emoji) + '</span>' +
         '<span class="asignatura__nombre">' + esc(a.nombre) + '</span>' +
         barraProgreso(ra.pct) +
         '<span class="asignatura__datos">' + ra.aprobados + ' de ' + ra.total + ' temas aprobados</span></a>';
     }).join('');
 
     var cursos = Object.keys(catalogo.cursos).map(function (c) {
-      return '<button class="chip" data-accion="ver-curso" data-curso="' + c + '" aria-pressed="' + (String(curso) === c) + '">' + catalogo.cursos[c] + '</button>';
+      return '<button class="chip" data-accion="ver-curso" data-curso="' + c + '" aria-pressed="' + (String(curso) === c) + '">' + esc(catalogo.cursos[c]) + '</button>';
     }).join('');
 
     pintar(
       barra('#/', '¡Hola, ' + esc(p.apodo) + '! ' + p.avatar, false) +
-      '<div class="tarjeta resumen" style="margin-top:6px">' +
-        '<div class="anillo" style="--p:' + r.pct + '"><div class="anillo__dentro">' + r.pct + '%</div></div>' +
+      '<div class="tarjeta resumen" data-estilo="margin-top:6px">' +
+        '<div class="anillo" data-estilo="--p:' + r.pct + '"><div class="anillo__dentro">' + r.pct + '%</div></div>' +
         '<div><h2>Tu progreso en ' + curso + 'º</h2>' +
         '<div class="resumen__datos"><span>✅ ' + r.aprobados + ' aprobados</span><span>⭐ ' + r.dominados + ' dominados</span><span>📚 ' + r.total + ' temas</span></div>' +
-        '<a href="#/progreso" class="peque" style="font-weight:800;color:var(--c)">Ver mi progreso →</a></div>' +
+        '<a href="#/progreso" class="peque" data-estilo="font-weight:800;color:var(--c)">Ver mi progreso →</a></div>' +
       '</div>' +
       (ahora ? '<section class="seccion"><h2 class="seccion__titulo">🔥 Lo que estamos dando</h2>' + ahora + '</section>' : '') +
-      '<section class="seccion"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">' +
-        '<h2 class="seccion__titulo" style="margin:0">📚 Asignaturas</h2><div class="chips">' + cursos + '</div></div>' +
+      '<section class="seccion"><div data-estilo="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">' +
+        '<h2 class="seccion__titulo" data-estilo="margin:0">📚 Asignaturas</h2><div class="chips">' + cursos + '</div></div>' +
         '<div class="asignaturas">' + asigs + '</div></section>' +
       '<div class="pie"><button data-accion="cambiar-perfil">Cambiar de perfil</button></div>'
     );
@@ -261,16 +353,16 @@
       var e = estado(pr);
       var detalle = ESTADOS[e].texto + (pr.mejor != null ? ' · mejor nota ' + nota(pr.mejor) : '');
       return '<li><a class="tarjeta tema' + (ahora.indexOf(t.id) >= 0 ? ' tema--ahora' : '') + '" href="#/tema/' + t.id + '">' +
-        '<span class="tema__num">' + t.emoji + '</span>' +
+        '<span class="tema__num">' + esc(t.emoji) + '</span>' +
         '<span class="tema__cuerpo"><span class="tema__titulo">' + (i + 1) + '. ' + esc(t.titulo) +
         (ahora.indexOf(t.id) >= 0 ? '<span class="etiqueta-ahora">Ahora</span>' : '') + '</span>' +
-        '<span class="tema__estado" style="display:block">' + detalle + '</span></span>' +
+        '<span class="tema__estado" data-estilo="display:block">' + detalle + '</span></span>' +
         '<span class="tema__icono">' + ESTADOS[e].icono + '</span></a></li>';
     }).join('');
 
     pintar(
       barra('#/inicio', curso + 'º · ' + esc(a.nombre), true) +
-      '<div class="cabecera"><span class="cabecera__emoji">' + a.emoji + '</span><div style="flex:1">' +
+      '<div class="cabecera"><span class="cabecera__emoji">' + esc(a.emoji) + '</span><div data-estilo="flex:1">' +
         '<h1>' + esc(a.nombre) + '</h1><p>' + r.aprobados + ' de ' + r.total + ' temas aprobados · ' + r.pct + '%</p>' +
         barraProgreso(r.pct) + '</div></div>' +
       '<ul class="temas">' + items + '</ul>',
@@ -296,8 +388,8 @@
       });
       pintar(
         barra(volver, esc(t.titulo), true) +
-        '<div class="cabecera"><span class="cabecera__emoji">' + t.emoji + '</span><div>' +
-          '<p style="margin:0">' + t.curso + 'º · ' + esc(a.nombre) + ' · Tema ' + numeroTema(t) + '</p>' +
+        '<div class="cabecera"><span class="cabecera__emoji">' + esc(t.emoji) + '</span><div>' +
+          '<p data-estilo="margin:0">' + t.curso + 'º · ' + esc(a.nombre) + ' · Tema ' + numeroTema(t) + '</p>' +
           '<h1>' + esc(t.titulo) + '</h1></div></div>' +
         '<div class="pasos">' +
           '<button class="paso ' + (pr.leido ? 'paso--hecho' : 'paso--activo') + '" data-accion="ir-apuntes">' + (pr.leido ? '✅' : '1️⃣') + ' Apuntes</button>' +
@@ -321,7 +413,12 @@
 
   /* ----- Apuntes plegables: cada ## es un apartado y cada ### un subapartado ----- */
   var CLAVE_PLEGADO = 'repasoCole.plegado';
-  function leerPlegados() { try { return JSON.parse(localStorage.getItem(CLAVE_PLEGADO)) || {}; } catch (e) { return {}; } }
+  function leerPlegados() {
+    try {
+      var v = JSON.parse(localStorage.getItem(CLAVE_PLEGADO));
+      return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    } catch (e) { return {}; }
+  }
   function guardarPlegados(tid, art) {
     try {
       var todo = leerPlegados();
@@ -334,7 +431,7 @@
     var d = document.createElement('details');
     d.className = clase; d.open = true; d.dataset.clave = clave;
     var s = document.createElement('summary');
-    s.innerHTML = '<span class="' + clase + '__titulo">' + tituloHtml + '</span><span class="plegable__flecha" aria-hidden="true">▾</span>';
+    ponerHtml(s, '<span class="' + clase + '__titulo">' + tituloHtml + '</span><span class="plegable__flecha" aria-hidden="true">▾</span>');
     var cuerpo = document.createElement('div');
     cuerpo.className = clase + '__cuerpo';
     d.appendChild(s); d.appendChild(cuerpo);
@@ -343,8 +440,9 @@
   function estructurarApuntes(art, tid) {
     if (!art) return;
     var nodos = Array.prototype.slice.call(art.childNodes);
-    var plegados = leerPlegados()[tid] || [];
-    art.innerHTML = '';
+    var plegados = leerPlegados()[tid];
+    if (!Array.isArray(plegados)) plegados = [];
+    art.textContent = '';
     var intro = null, sec = null, sub = null, n = 0, m = 0, titulos = [];
     nodos.forEach(function (nd) {
       var tag = nd.nodeType === 1 ? nd.tagName : '';
@@ -364,9 +462,9 @@
     if (titulos.length >= 2) {
       var ind = document.createElement('nav');
       ind.className = 'tarjeta indice';
-      ind.innerHTML = '<div class="indice__cabecera"><strong>📑 En este tema</strong><span class="indice__acciones">' +
+      ponerHtml(ind, '<div class="indice__cabecera"><strong>📑 En este tema</strong><span class="indice__acciones">' +
         '<button data-accion="plegar-todo">Plegar todo</button><button data-accion="abrir-todo">Abrir todo</button></span></div>' +
-        '<ol>' + titulos.map(function (tt, k) { return '<li><button data-accion="ir-seccion" data-n="' + k + '">' + esc(tt) + '</button></li>'; }).join('') + '</ol>';
+        '<ol>' + titulos.map(function (tt, k) { return '<li><button data-accion="ir-seccion" data-n="' + k + '">' + esc(tt) + '</button></li>'; }).join('') + '</ol>');
       art.insertBefore(ind, art.firstChild);
     }
     art.addEventListener('toggle', function () { guardarPlegados(tid, art); }, true);
@@ -744,7 +842,7 @@
     var total = sesion.preguntas.length;
     var noDadasHtml = sesion.nodadas.length
       ? '<section class="seccion"><h2 class="seccion__titulo">🙈 Marcadas como «No lo he dado»</h2>' +
-        '<p class="suave peque" style="margin:-6px 0 10px 2px;font-weight:700">No cuentan para la nota. Un adulto puede revisarlas en «Mi progreso».</p>' +
+        '<p class="suave peque" data-estilo="margin:-6px 0 10px 2px;font-weight:700">No cuentan para la nota. Un adulto puede revisarlas en «Mi progreso».</p>' +
         '<ul class="fallos">' + sesion.nodadas.map(function (q) {
           return '<li class="tarjeta fallo fallo--nodado"><div class="fallo__pregunta">' + F.enLinea(textoPregunta(q)) + '</div>' +
             '<div class="fallo__bien">✔ ' + F.enLinea(solucionTexto(q)) + '</div></li>';
@@ -795,7 +893,7 @@
       return '<li class="tarjeta fallo"><div class="fallo__pregunta">' + F.enLinea(textoPregunta(q)) + '</div>' +
         '<div class="fallo__bien">✔ ' + F.enLinea(solucionTexto(q)) + '</div>' +
         '<div class="fallo__tuya">✘ Tu respuesta: ' + esc(tuya || '(en blanco)') + '</div>' +
-        (x.puntos > 0 ? '<div class="peque" style="font-weight:800;margin-top:4px">👍 ' + textoParte(x.parte) + ': ' + nota(x.puntos) + ' de 1 punto</div>' : '') +
+        (x.puntos > 0 ? '<div class="peque" data-estilo="font-weight:800;margin-top:4px">👍 ' + textoParte(x.parte) + ': ' + nota(x.puntos) + ' de 1 punto</div>' : '') +
         (q.explicacion ? '<p>' + F.enLinea(q.explicacion) + '</p>' : '') + '</li>';
     }).join('');
 
@@ -806,7 +904,7 @@
       barra('#/tema/' + t.id, (sesion.repaso ? 'Repaso · ' : 'Nota · ') + esc(t.titulo), true) +
       '<div class="tarjeta resultado"><div class="resultado__estrellas">' + estrellas + '</div>' +
         '<div class="resultado__nota">' + nota(n) + '<small> / 10</small></div>' +
-        '<div class="suave" style="font-weight:700">' + nota(sesion.aciertos) + ' de ' + total + ' puntos · ' + (sesion.completas || 0) + ' preguntas enteras bien</div>' +
+        '<div class="suave" data-estilo="font-weight:700">' + nota(sesion.aciertos) + ' de ' + total + ' puntos · ' + (sesion.completas || 0) + ' preguntas enteras bien</div>' +
         '<div class="resultado__mensaje">' + (sesion.repaso ? ((sesion.completas || 0) === total ? '¡Fallos corregidos! 🎯' : '¡Sigue practicando! 💪') : mensaje) + '</div></div>' +
       (fallos ? '<section class="seccion"><h2 class="seccion__titulo">🔍 Repasa estas preguntas</h2><ul class="fallos">' + fallos + '</ul></section>' : '') +
       noDadasHtml +
@@ -814,7 +912,7 @@
         (fallos ? '<button class="boton" data-accion="repasar-fallos" data-id="' + t.id + '">🔁 Repetir solo los fallos</button>' : '') +
         '<button class="boton' + (fallos ? ' boton--claro' : '') + '" data-accion="empezar-examen" data-id="' + t.id + '">✏️ Hacer otro examen</button>' +
         '<a class="boton boton--claro" href="#/tema/' + t.id + '">📖 Volver a los apuntes</a>' +
-        (siguiente ? '<a class="boton boton--claro" href="#/tema/' + siguiente.id + '">Siguiente tema: ' + siguiente.emoji + ' ' + esc(siguiente.titulo) + '</a>' : '') +
+        (siguiente ? '<a class="boton boton--claro" href="#/tema/' + siguiente.id + '">Siguiente tema: ' + esc(siguiente.emoji) + ' ' + esc(siguiente.titulo) + '</a>' : '') +
       '</div>',
       a.color
     );
@@ -834,31 +932,31 @@
         var lista = temasDe(curso, a.id);
         if (!lista.length) return '';
         var ra = resumen(p.id, lista);
-        return '<a href="#/asignatura/' + curso + '/' + a.id + '" style="display:block;text-decoration:none;color:inherit;margin-top:12px">' +
-          '<div style="display:flex;justify-content:space-between;font-weight:800"><span>' + a.emoji + ' ' + esc(a.nombre) + '</span><span>' + ra.pct + '%</span></div>' +
+        return '<a href="#/asignatura/' + curso + '/' + a.id + '" data-estilo="display:block;text-decoration:none;color:inherit;margin-top:12px">' +
+          '<div data-estilo="display:flex;justify-content:space-between;font-weight:800"><span>' + esc(a.emoji) + ' ' + esc(a.nombre) + '</span><span>' + ra.pct + '%</span></div>' +
           barraProgreso(ra.pct, a.color) +
-          '<div class="peque suave" style="font-weight:700;margin-top:2px">✅ ' + ra.aprobados + '/' + ra.total + ' aprobados · ⭐ ' + ra.dominados + ' dominados</div></a>';
+          '<div class="peque suave" data-estilo="font-weight:700;margin-top:2px">✅ ' + ra.aprobados + '/' + ra.total + ' aprobados · ⭐ ' + ra.dominados + ' dominados</div></a>';
       }).join('');
-      return '<section class="seccion"><h2 class="seccion__titulo">' + catalogo.cursos[c] + ' de Primaria</h2><div class="tarjeta">' + filas + '</div></section>';
+      return '<section class="seccion"><h2 class="seccion__titulo">' + esc(catalogo.cursos[c]) + ' de Primaria</h2><div class="tarjeta">' + filas + '</div></section>';
     }).join('');
 
     var lineas = hist.slice(0, 15).map(function (h) {
       var t = tema(h.tema);
       if (!t) return '';
       var f = new Date(h.fecha);
-      return '<li class="tarjeta"><span style="font-size:1.4rem">' + t.emoji + '</span><span><strong>' + esc(t.titulo) + '</strong><br>' +
+      return '<li class="tarjeta"><span data-estilo="font-size:1.4rem">' + esc(t.emoji) + '</span><span><strong>' + esc(t.titulo) + '</strong><br>' +
         '<span class="peque suave">' + f.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + ' · ' + t.curso + 'º</span></span>' +
-        '<span class="historial__nota" style="color:' + (h.nota >= 5 ? 'var(--bien)' : 'var(--mal)') + '">' + nota(h.nota) + '</span></li>';
+        '<span class="historial__nota" data-estilo="color:' + (h.nota >= 5 ? 'var(--bien)' : 'var(--mal)') + '">' + nota(h.nota) + '</span></li>';
     }).join('');
 
     var examenes = hist.length;
 
     pintar(
       barra('#/inicio', 'Mi progreso', false) +
-      '<div class="tarjeta resumen" style="margin-top:6px;--pc:' + p.color + '">' +
-        '<div class="perfil__cara" style="width:72px;height:72px;font-size:2.4rem;margin:0">' + p.avatar + '</div>' +
-        '<div><h2>' + esc(p.apodo) + '</h2><div class="suave" style="font-weight:700">' + p.curso + 'º de Primaria</div>' +
-        '<button class="chip" style="margin-top:6px" data-accion="editar-perfil" data-id="' + p.id + '">✏️ Cambiar avatar o curso</button></div></div>' +
+      '<div class="tarjeta resumen" data-estilo="margin-top:6px;--pc:' + p.color + '">' +
+        '<div class="perfil__cara" data-estilo="width:72px;height:72px;font-size:2.4rem;margin:0">' + p.avatar + '</div>' +
+        '<div><h2>' + esc(p.apodo) + '</h2><div class="suave" data-estilo="font-weight:700">' + p.curso + 'º de Primaria</div>' +
+        '<button class="chip" data-estilo="margin-top:6px" data-accion="editar-perfil" data-id="' + p.id + '">✏️ Cambiar avatar o curso</button></div></div>' +
       '<div class="medallas seccion">' +
         '<div class="tarjeta medalla"><div class="medalla__num">⭐ ' + r.dominados + '</div><div class="medalla__txt">temas dominados</div></div>' +
         '<div class="tarjeta medalla"><div class="medalla__num">✅ ' + r.aprobados + '</div><div class="medalla__txt">temas aprobados</div></div>' +
@@ -879,7 +977,7 @@
     var prog = datos.progreso[p.id] || {};
     var conNoDadas = catalogo.temas.filter(function (t) { return prog[t.id] && prog[t.id].nodadas && prog[t.id].nodadas.length; });
     var caja = document.getElementById('nodadas');
-    if (!caja || !conNoDadas.length) { if (caja) caja.innerHTML = ''; return; }
+    if (!caja || !conNoDadas.length) { if (caja) ponerHtml(caja, ''); return; }
     Promise.all(conNoDadas.map(cargarTema)).then(function (cs) {
       var caja2 = document.getElementById('nodadas');
       if (!caja2) return;
@@ -889,16 +987,16 @@
         var qs = cs[k].examen.preguntas.filter(function (q) { return ids.indexOf(q.id) >= 0; });
         if (!qs.length) return '';
         total += qs.length;
-        return '<div class="tarjeta nodadas__tema"><div class="nodadas__titulo">' + t.emoji + ' ' + t.curso + 'º · ' + esc(asignatura(t.asignatura).nombre) + ' · ' + esc(t.titulo) + '</div><ul>' +
+        return '<div class="tarjeta nodadas__tema"><div class="nodadas__titulo">' + esc(t.emoji) + ' ' + t.curso + 'º · ' + esc(asignatura(t.asignatura).nombre) + ' · ' + esc(t.titulo) + '</div><ul>' +
           qs.map(function (q) {
             return '<li><div class="fallo__pregunta">' + F.enLinea(textoPregunta(q)) + '</div>' +
               '<div class="fallo__bien">✔ ' + F.enLinea(solucionTexto(q)) + '</div>' +
               '<button class="chip" data-accion="incluir" data-tema="' + t.id + '" data-q="' + q.id + '">↩️ Volver a incluir en los exámenes</button></li>';
           }).join('') + '</ul></div>';
       }).join('');
-      caja2.innerHTML = total ? '<section class="seccion"><h2 class="seccion__titulo">🙈 Dice que no lo ha dado (' + total + ')</h2>' +
-        '<p class="suave peque" style="margin:-6px 0 10px 2px;font-weight:700">Estas preguntas no salen en los exámenes ni cuentan para la nota. Si sí entran, vuelve a incluirlas.</p>' +
-        bloquesHtml + '</section>' : '';
+      ponerHtml(caja2, total ? '<section class="seccion"><h2 class="seccion__titulo">🙈 Dice que no lo ha dado (' + total + ')</h2>' +
+        '<p class="suave peque" data-estilo="margin:-6px 0 10px 2px;font-weight:700">Estas preguntas no salen en los exámenes ni cuentan para la nota. Si sí entran, vuelve a incluirlas.</p>' +
+        bloquesHtml + '</section>' : '');
     }).catch(function () { /* sin conexión: no se muestra */ });
   }
 
@@ -909,16 +1007,16 @@
     var cursoElegido = p.curso;
     var velo = document.createElement('div');
     velo.className = 'velo';
-    velo.innerHTML = '<div class="dialogo" role="dialog" aria-modal="true" aria-label="Editar perfil">' +
-      '<h2>' + p.avatar + ' Mi perfil</h2>' +
+    ponerHtml(velo, '<div class="dialogo" role="dialog" aria-modal="true" aria-label="Editar perfil">' +
+      '<h2>' + esc(p.avatar) + ' Mi perfil</h2>' +
       '<div class="campo"><label for="apodo">Apodo (opcional)</label><input type="text" id="apodo" maxlength="14" value="' + esc(p.apodo) + '"></div>' +
       '<div class="campo"><span>Avatar</span><div class="avatares">' + AVATARES.map(function (av) {
         return '<button type="button" data-av="' + av + '" aria-pressed="' + (av === elegido) + '">' + av + '</button>';
       }).join('') + '</div></div>' +
       '<div class="campo"><span>Mi curso</span><div class="chips">' + Object.keys(catalogo.cursos).map(function (c) {
-        return '<button type="button" class="chip" data-cu="' + c + '" aria-pressed="' + (String(cursoElegido) === c) + '">' + catalogo.cursos[c] + '</button>';
+        return '<button type="button" class="chip" data-cu="' + c + '" aria-pressed="' + (String(cursoElegido) === c) + '">' + esc(catalogo.cursos[c]) + '</button>';
       }).join('') + '</div></div>' +
-      '<div class="botones"><button class="boton" data-ok>Guardar</button><button class="boton boton--claro" data-no>Cancelar</button></div></div>';
+      '<div class="botones"><button class="boton" data-ok>Guardar</button><button class="boton boton--claro" data-no>Cancelar</button></div></div>');
     document.body.appendChild(velo);
 
     velo.addEventListener('click', function (ev) {
@@ -1020,6 +1118,7 @@
   /* ================= Rutas ================= */
 
   function render() {
+    if (!catalogo) return; // aún cargando el índice: se pinta en cuanto llegue
     var partes = (location.hash || '#/').replace(/^#\/?/, '').split('/');
     var ruta = partes[0];
     if (ruta !== 'examen') sesion = null;
@@ -1035,14 +1134,37 @@
 
   window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
 
+  // SEGURIDAD: el índice viene del propio repositorio, pero se comprueba igualmente su forma
+  // (ids, cursos, colores y rutas de archivo) para que un error al editarlo no se convierta en código.
+  var RE_ARCHIVO = /^(?!.*\.\.)[0-9a-z][0-9a-z\/_-]*\.md$/;
+  function texto(v) { return typeof v === 'string' ? v : ''; }
+  function limpiarCatalogo(c) {
+    if (!c || !Array.isArray(c.temas) || !Array.isArray(c.asignaturas)) throw new Error('Índice no válido');
+    var cursos = {};
+    Object.keys(c.cursos || {}).forEach(function (k) {
+      var n = cursoValido(k);
+      if (n && typeof c.cursos[k] === 'string') cursos[String(n)] = c.cursos[k];
+    });
+    var asignaturas = c.asignaturas.filter(function (a) { return a && RE_ID.test(a.id); }).map(function (a) {
+      return { id: a.id, nombre: texto(a.nombre) || a.id, emoji: texto(a.emoji), color: colorSeguro(a.color, '#FF7A45') };
+    });
+    var temas = c.temas.filter(function (t) {
+      return t && RE_ID.test(t.id) && RE_ID.test(t.asignatura) && cursos[String(cursoValido(t.curso))] && RE_ARCHIVO.test(texto(t.archivo));
+    }).map(function (t) {
+      return { id: t.id, curso: cursoValido(t.curso), asignatura: t.asignatura, titulo: texto(t.titulo), emoji: texto(t.emoji), archivo: t.archivo };
+    });
+    var ahora = Array.isArray(c.ahora) ? c.ahora.filter(function (x) { return typeof x === 'string' && RE_ID.test(x); }) : [];
+    return { cursos: cursos, asignaturas: asignaturas, temas: temas, ahora: ahora };
+  }
+
   fetch('contenido/indice.json', { cache: 'no-cache' })
     .then(function (r) { return r.json(); })
     .then(function (c) {
-      catalogo = c;
+      catalogo = limpiarCatalogo(c);
       if (!location.hash && perfilActivo()) location.replace('#/inicio');
       render();
     })
     .catch(function () {
-      app.innerHTML = '<div class="tarjeta vacio" style="margin-top:40px">😕 No se ha podido cargar el temario.<br>Comprueba la conexión y vuelve a intentarlo.</div>';
+      ponerHtml(app, '<div class="tarjeta vacio" data-estilo="margin-top:40px">😕 No se ha podido cargar el temario.<br>Comprueba la conexión y vuelve a intentarlo.</div>');
     });
 })();

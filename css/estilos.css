@@ -1,4 +1,7 @@
 /* ===== Repaso Cole — estilos ===== */
+/* Seguridad: si la app se abre dentro de otra web, js/seguridad.js marca la página y no se muestra. */
+html[data-enmarcada], html[data-enmarcada] body { display: none !important; }
+
 :root {
   --fondo: #FFF6EA;
   --fondo-2: #FDEBD3;
